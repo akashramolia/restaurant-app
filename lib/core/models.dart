@@ -1,0 +1,146 @@
+// Plain data classes for the API's JSON.
+
+String _s(dynamic v) => v?.toString() ?? '';
+
+class AppUser {
+  AppUser(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get name => _s(json['name']);
+  String get email => _s(json['email']);
+  String get role => _s(json['role']);
+
+  bool get canManage => role == 'owner' || role == 'manager';
+  bool get canBill => canManage || role == 'cashier';
+  bool get canTakeOrders => canBill || role == 'waiter';
+  bool get canUseKitchen => canManage || role == 'kitchen';
+}
+
+class Restaurant {
+  Restaurant(this.json);
+  final Map<String, dynamic> json;
+  String get name => _s(json['name']);
+  String get serviceChargePercent => _s(json['service_charge_percent']);
+  bool get hasServiceCharge => (double.tryParse(serviceChargePercent) ?? 0) > 0;
+}
+
+class MenuItem {
+  MenuItem(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  int get categoryId => json['category_id'] as int;
+  String get name => _s(json['name']);
+  String get shortCode => _s(json['short_code']);
+  String get foodType => _s(json['food_type']);
+  String get price => _s(json['price']);
+  bool get isAvailable => json['is_available'] == true;
+}
+
+class MenuCategory {
+  MenuCategory(this.json)
+    : items = ((json['items'] as List?) ?? [])
+          .map((e) => MenuItem(e as Map<String, dynamic>))
+          .toList();
+  final Map<String, dynamic> json;
+  final List<MenuItem> items;
+  int get id => json['id'] as int;
+  String get name => _s(json['name']);
+}
+
+class TableInfo {
+  TableInfo(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get name => _s(json['name']);
+  String get area => _s(json['area']);
+  int get seats => (json['seats'] as num?)?.toInt() ?? 0;
+  bool get occupied => json['status'] == 'occupied';
+  Map<String, dynamic>? get openOrder =>
+      json['open_order'] as Map<String, dynamic>?;
+  int? get openOrderId => openOrder?['id'] as int?;
+  String get openAmount => _s(openOrder?['amount']);
+}
+
+class OrderLine {
+  OrderLine(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get name => _s(json['name']);
+  String get foodType => _s(json['food_type']);
+  String get quantity => _s(json['quantity']);
+  String get price => _s(json['price']);
+  String get amount => _s(json['amount']);
+  String get notes => _s(json['notes']);
+  String get status => _s(json['status']);
+  bool get cancelled => status == 'cancelled';
+  bool get sent => json['kot_id'] != null;
+}
+
+class Order {
+  Order(this.json)
+    : items = ((json['items'] as List?) ?? [])
+          .map((e) => OrderLine(e as Map<String, dynamic>))
+          .toList();
+  final Map<String, dynamic> json;
+  final List<OrderLine> items;
+  int get id => json['id'] as int;
+  int get number => (json['number'] as num).toInt();
+  String get type => _s(json['type']);
+  String get status => _s(json['status']);
+  bool get isOpen => status == 'open';
+  String? get tableName => (json['table'] as Map?)?['name']?.toString();
+  String get itemTotal => _s(json['item_total']);
+  int get itemCount => (json['item_count'] as num?)?.toInt() ?? 0;
+  int get unsentCount => (json['unsent_count'] as num?)?.toInt() ?? 0;
+  String get customerName => _s(json['customer_name']);
+  int? get invoiceId => json['invoice_id'] as int?;
+
+  String get label {
+    final where = type == 'dine_in' && tableName != null
+        ? 'Table $tableName'
+        : typeLabel(type);
+    return '#$number · $where';
+  }
+}
+
+String typeLabel(String type) => switch (type) {
+  'dine_in' => 'Dine-in',
+  'takeaway' => 'Takeaway',
+  'delivery' => 'Delivery',
+  _ => type,
+};
+
+class Kot {
+  Kot(this.json)
+    : items = ((json['items'] as List?) ?? [])
+          .map((e) => OrderLine(e as Map<String, dynamic>))
+          .toList();
+  final Map<String, dynamic> json;
+  final List<OrderLine> items;
+  int get id => json['id'] as int;
+  int get number => (json['number'] as num).toInt();
+  String get status => _s(json['status']);
+  Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
+  String get where {
+    final t = order['table'];
+    return t != null ? 'Table $t' : typeLabel(_s(order['type']));
+  }
+
+  DateTime? get createdAt => DateTime.tryParse(_s(json['created_at']));
+}
+
+class Invoice {
+  Invoice(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get number => _s(json['number']);
+  String get grandTotal => _s(json['grand_total']);
+  String get status => _s(json['status']);
+  String get printUrl => _s(json['print_url']);
+  DateTime? get date => DateTime.tryParse(_s(json['date']));
+  List<Map<String, dynamic>> get payments =>
+      ((json['payments'] as List?) ?? []).cast<Map<String, dynamic>>();
+  String get paidBy =>
+      payments.map((p) => _s(p['mode']).toUpperCase()).toSet().join(' + ');
+  Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
+}
