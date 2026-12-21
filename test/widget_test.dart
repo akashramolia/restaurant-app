@@ -1,5 +1,6 @@
 import 'package:aristo_restaurant/core/api.dart';
 import 'package:aristo_restaurant/core/format.dart';
+import 'package:aristo_restaurant/core/inventory_models.dart';
 import 'package:aristo_restaurant/core/models.dart';
 import 'package:aristo_restaurant/core/session.dart';
 import 'package:aristo_restaurant/main.dart';
@@ -47,6 +48,41 @@ void main() {
             .having((e) => e.code, 'code', 'TABLE_BUSY'),
       ),
     );
+  });
+
+  test('inventory models read stock, purchases and history', () {
+    final low = StockItem({
+      'id': 3,
+      'name': 'Paneer',
+      'unit': 'kg',
+      'current_stock': '0.8',
+      'low_stock_level': '1',
+      'cost_price': '390.00',
+      'is_low': true,
+    });
+    expect(low.stockLabel, '0.8 kg');
+    expect(low.isLow, isTrue);
+    expect(low.hasAlert, isTrue);
+    expect(StockItem({'id': 1, 'current_stock': '-1.5'}).isNegative, isTrue);
+    expect(StockItem({'id': 1, 'low_stock_level': '0'}).hasAlert, isFalse);
+
+    final p = Purchase({
+      'id': 9,
+      'status': 'cancelled',
+      'items': [
+        {'name': 'Paneer', 'quantity': '2', 'unit': 'kg'},
+        {'name': 'Oil', 'quantity': '5', 'unit': 'l'},
+      ],
+    });
+    expect(p.itemsLabel, 'Paneer 2 kg, Oil 5 l');
+    expect(p.cancelled, isTrue);
+
+    expect(StockMove({'quantity': '-0.45'}).signedQuantity, '-0.45');
+    expect(StockMove({'quantity': '2'}).signedQuantity, '+2');
+    expect(isPositiveNumber('0.5'), isTrue);
+    expect(isPositiveNumber('0'), isFalse);
+    expect(isNonNegativeNumber('0'), isTrue);
+    expect(isNonNegativeNumber('abc'), isFalse);
   });
 
   testWidgets('shows the sign-in screen when signed out', (tester) async {

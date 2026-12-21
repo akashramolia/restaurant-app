@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/format.dart';
 import '../core/models.dart';
 import '../main.dart';
+import 'inventory_screen.dart';
 import 'widgets.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -34,6 +35,15 @@ class MoreScreen extends StatelessWidget {
               title: const Text("Today's bills"),
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const BillsScreen())),
+            ),
+          if (u.canManage)
+            ListTile(
+              leading: const Icon(Icons.warehouse_outlined),
+              title: const Text('Inventory'),
+              subtitle: const Text('Stock, purchases, wastage and stock report'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const InventoryScreen()),
+              ),
             ),
           if (u.canManage || u.canUseKitchen)
             ListTile(
