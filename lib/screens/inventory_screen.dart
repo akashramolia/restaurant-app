@@ -35,9 +35,8 @@ class InventoryScreen extends StatelessWidget {
 
 /// Opens the purchase form; returns true when a purchase was saved.
 Future<bool> openAddPurchase(BuildContext context) async {
-  final saved = await Navigator.of(context).push<bool>(
-    MaterialPageRoute(builder: (_) => const AddPurchaseScreen()),
-  );
+  final saved = await Navigator.of(context)
+      .push<bool>(MaterialPageRoute(builder: (_) => const AddPurchaseScreen()));
   return saved == true;
 }
 
@@ -118,11 +117,9 @@ class _StockTabState extends State<StockTab> {
 
   Future<void> _load() async {
     try {
-      final res =
-          await AppScope.of(
-                context,
-              ).api.get('/inventory/items', {if (_lowOnly) 'low': '1'})
-              as Map<String, dynamic>;
+      final res = await AppScope.of(context).api.get('/inventory/items', {
+        if (_lowOnly) 'low': '1',
+      }) as Map<String, dynamic>;
       setState(() {
         _items = (res['data'] as List)
             .map((e) => StockItem(e as Map<String, dynamic>))
@@ -218,7 +215,9 @@ class _StockTabState extends State<StockTab> {
               onTap: () {
                 Navigator.pop(sheet);
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => StockHistoryScreen(item: i)),
+                  MaterialPageRoute(
+                    builder: (_) => StockHistoryScreen(item: i),
+                  ),
                 );
               },
             ),
@@ -267,9 +266,7 @@ class _StockTabState extends State<StockTab> {
                 Padding(
                   padding: const EdgeInsets.all(32),
                   child: Text(
-                    _lowOnly
-                        ? 'Nothing is low on stock.'
-                        : 'No raw materials yet. Add them on the web under Inventory, Raw materials.',
+                    _lowOnly ? 'Nothing is low on stock.' : 'No raw materials yet. Add them on the web under Inventory, Raw materials.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -324,11 +321,9 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
   Future<void> _load() async {
     try {
-      final res =
-          await AppScope.of(
-                context,
-              ).api.get('/inventory/items/${widget.item.id}/movements')
-              as Map<String, dynamic>;
+      final res = await AppScope.of(context).api.get(
+        '/inventory/items/${widget.item.id}/movements',
+      ) as Map<String, dynamic>;
       setState(() {
         _moves = (res['data'] as List)
             .map((e) => StockMove(e as Map<String, dynamic>))
@@ -360,7 +355,10 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
               if (_moves.isEmpty) {
                 return const Padding(
                   padding: EdgeInsets.all(32),
-                  child: Text('No stock changes yet.', textAlign: TextAlign.center),
+                  child: Text(
+                    'No stock changes yet.',
+                    textAlign: TextAlign.center,
+                  ),
                 );
               }
               final m = _moves[i];
@@ -420,9 +418,9 @@ class _PurchasesTabState extends State<PurchasesTab> {
 
   Future<void> _load() async {
     try {
-      final res =
-          await AppScope.of(context).api.get('/inventory/purchases')
-              as Map<String, dynamic>;
+      final res = await AppScope.of(
+        context,
+      ).api.get('/inventory/purchases') as Map<String, dynamic>;
       setState(() {
         _list = (res['data'] as List)
             .map((e) => Purchase(e as Map<String, dynamic>))
@@ -459,7 +457,8 @@ class _PurchasesTabState extends State<PurchasesTab> {
     );
     if (ok != true || !mounted) return;
     try {
-      await AppScope.of(context).api.post('/inventory/purchases/${p.id}/cancel');
+      await AppScope.of(context).api
+          .post('/inventory/purchases/${p.id}/cancel');
       if (!mounted) return;
       showOk(context, 'Purchase cancelled');
       await _load();
@@ -647,14 +646,12 @@ class _AddPurchaseScreenState extends State<AddPurchaseScreen> {
     }
     setState(() => _saving = true);
     try {
-      final res =
-          await AppScope.of(context).api.post('/inventory/purchases', {
-                'purchase_date': dateOf(_date),
-                'supplier_name': _supplier?.text.trim() ?? '',
-                'bill_number': _bill.text.trim(),
-                'items': lines,
-              })
-              as Map<String, dynamic>;
+      final res = await AppScope.of(context).api.post('/inventory/purchases', {
+        'purchase_date': dateOf(_date),
+        'supplier_name': _supplier?.text.trim() ?? '',
+        'bill_number': _bill.text.trim(),
+        'items': lines,
+      }) as Map<String, dynamic>;
       if (!mounted) return;
       final total = (res['data'] as Map<String, dynamic>)['total'].toString();
       showOk(context, 'Purchase saved (${money(total)})');
@@ -843,11 +840,10 @@ class _StockReportTabState extends State<StockReportTab> {
   Future<void> _load() async {
     try {
       final d = dateOf(_day);
-      final res =
-          await AppScope.of(
-                context,
-              ).api.get('/inventory/report', {'from': d, 'to': d})
-              as Map<String, dynamic>;
+      final res = await AppScope.of(context).api.get('/inventory/report', {
+        'from': d,
+        'to': d,
+      }) as Map<String, dynamic>;
       setState(() {
         _data = res['data'] as Map<String, dynamic>;
         _error = null;
