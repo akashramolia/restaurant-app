@@ -56,11 +56,9 @@ class _SelfOrdersScreenState extends State<SelfOrdersScreen> {
   }
 
   Future<void> _accept(SelfOrder o, bool sendToKitchen) async {
-    await _act(
-      '/self-orders/${o.id}/accept',
-      {'send_to_kitchen': sendToKitchen},
-      sendToKitchen ? '${o.code} sent to the kitchen' : '${o.code} accepted',
-    );
+    await _act('/self-orders/${o.id}/accept', {
+      'send_to_kitchen': sendToKitchen,
+    }, sendToKitchen ? '${o.code} sent to the kitchen' : '${o.code} accepted');
   }
 
   Future<void> _reject(SelfOrder o) async {

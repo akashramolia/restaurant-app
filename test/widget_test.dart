@@ -35,7 +35,9 @@ void main() {
       'code': 'Q3',
       'source': 'table',
       'table': {'id': 2, 'name': 'T2'},
-      'items': [{'name': 'Masala Dosa', 'quantity': '2'}],
+      'items': [
+        {'name': 'Masala Dosa', 'quantity': '2'},
+      ],
     });
     expect(t.label, 'Q3 · Table T2');
     expect(t.items, hasLength(1));
