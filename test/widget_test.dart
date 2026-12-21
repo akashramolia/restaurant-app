@@ -30,6 +30,28 @@ void main() {
     expect(AppUser({'id': 1, 'role': 'kitchen'}).canTakeOrders, isFalse);
   });
 
+  test('QR and kiosk order labels', () {
+    final t = SelfOrder({
+      'id': 1,
+      'code': 'Q3',
+      'source': 'table',
+      'table': {'id': 2, 'name': 'T2'},
+      'items': [
+        {'name': 'Masala Dosa', 'quantity': '2'},
+      ],
+    });
+    expect(t.label, 'Q3 · Table T2');
+    expect(t.items, hasLength(1));
+    final k = SelfOrder({
+      'id': 2,
+      'code': 'Q4',
+      'source': 'kiosk',
+      'customer_name': 'Meena',
+      'items': [],
+    });
+    expect(k.label, 'Q4 · Kiosk · Meena');
+  });
+
   test('api shows the server message on errors', () async {
     final api = Api(
       client: MockClient(

@@ -144,3 +144,29 @@ class Invoice {
       payments.map((p) => _s(p['mode']).toUpperCase()).toSet().join(' + ');
   Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
 }
+
+/// An order a customer placed from a table QR code or the kiosk, waiting for staff.
+class SelfOrder {
+  SelfOrder(this.json)
+    : items = ((json['items'] as List?) ?? [])
+          .map((e) => e as Map<String, dynamic>)
+          .toList();
+  final Map<String, dynamic> json;
+  final List<Map<String, dynamic>> items;
+  int get id => json['id'] as int;
+  String get code => _s(json['code']);
+  String get source => _s(json['source']);
+  String get status => _s(json['status']);
+  String? get tableName => (json['table'] as Map?)?['name']?.toString();
+  String get customerName => _s(json['customer_name']);
+  String get customerPhone => _s(json['customer_phone']);
+  String get notes => _s(json['notes']);
+  String get total => _s(json['total']);
+  DateTime? get createdAt => DateTime.tryParse(_s(json['created_at']));
+
+  String get label {
+    if (source == 'table') return '$code · Table ${tableName ?? '?'}';
+    final who = customerName.isEmpty ? '' : ' · $customerName';
+    return '$code · Kiosk$who';
+  }
+}
