@@ -146,6 +146,33 @@ class Invoice {
       payments.map((p) => _s(p['mode']).toUpperCase()).toSet().join(' + ');
   Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
   String get couponCode => _s(json['coupon_code']);
+  String get customerPhone => _s(json['customer_phone']);
+  String get feedbackUrl => _s(json['feedback_url']);
+  Map<String, dynamic>? get loyalty => json['loyalty'] as Map<String, dynamic>?;
+  int get pointsEarned => (loyalty?['earned'] as num?)?.toInt() ?? 0;
+  int get pointsRedeemed => (loyalty?['redeemed'] as num?)?.toInt() ?? 0;
+  int? get pointsBalance => (loyalty?['balance'] as num?)?.toInt();
+}
+
+class Customer {
+  Customer(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get phone => _s(json['phone']);
+  String get name => _s(json['name']);
+  String get displayName => name.isEmpty ? 'Guest' : name;
+  int get visits => (json['visits'] as num?)?.toInt() ?? 0;
+  String get totalSpent => _s(json['total_spent']);
+  int get points => (json['points_balance'] as num?)?.toInt() ?? 0;
+
+  /// Rupees the customer can pay with points now ("0.00" when loyalty is off or below the minimum).
+  String get redeemableValue => _s(json['redeemable_value']);
+  bool get canRedeem => (num.tryParse(redeemableValue) ?? 0) > 0;
+  bool get smsOptIn => json['sms_opt_in'] == true;
+  String get notes => _s(json['notes']);
+  DateTime? get lastVisit => DateTime.tryParse(_s(json['last_visit_at']));
+  List<Map<String, dynamic>> get history =>
+      ((json['history'] as List?) ?? []).cast<Map<String, dynamic>>();
 }
 
 /// A coupon code the cashier can apply on a bill (GET /coupons).

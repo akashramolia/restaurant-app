@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/format.dart';
 import '../core/models.dart';
 import '../main.dart';
+import 'customers_screen.dart';
 import 'inventory_screen.dart';
 import 'widgets.dart';
 
@@ -45,6 +46,14 @@ class MoreScreen extends StatelessWidget {
               ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const InventoryScreen()),
+              ),
+            ),
+          if (u.canBill)
+            ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: const Text('Customers & loyalty points'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CustomersScreen()),
               ),
             ),
           if (u.canManage || u.canUseKitchen)

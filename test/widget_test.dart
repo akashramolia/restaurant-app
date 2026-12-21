@@ -107,6 +107,57 @@ void main() {
     expect(isNonNegativeNumber('abc'), isFalse);
   });
 
+  test('paise helpers add money exactly', () {
+    expect(toPaise('210.50'), 21050);
+    expect(toPaise('210.5'), 21050);
+    expect(toPaise('210'), 21000);
+    expect(toPaise('abc'), isNull);
+    expect(fromPaise(21050 - 10000), '110.50');
+    expect(fromPaise(5), '0.05');
+    expect(fromPaise(-150), '-1.50');
+  });
+
+  test('customer and invoice loyalty fields', () {
+    final c = Customer({
+      'id': 3,
+      'phone': '9876543210',
+      'name': '',
+      'points_balance': 120,
+      'redeemable_value': '120.00',
+      'visits': 4,
+      'sms_opt_in': true,
+    });
+    expect(c.displayName, 'Guest');
+    expect(c.canRedeem, isTrue);
+    expect(Customer({'id': 1, 'redeemable_value': '0.00'}).canRedeem, isFalse);
+
+    final inv = Invoice({
+      'id': 1,
+      'customer_phone': '9876543210',
+      'feedback_url': 'https://example.test/feedback/abc',
+      'loyalty': {'earned': 5, 'redeemed': 100, 'balance': 25},
+    });
+    expect(inv.pointsEarned, 5);
+    expect(inv.pointsRedeemed, 100);
+    expect(inv.pointsBalance, 25);
+    expect(Invoice({'id': 2}).pointsBalance, isNull);
+  });
+
+  test('feedback link opens a WhatsApp chat with the text typed in', () {
+    final uri = feedbackWhatsAppUri(
+      '9876543210',
+      'Ganesh Dosa',
+      'https://example.test/feedback/abc',
+    );
+    expect(uri.host, 'wa.me');
+    expect(uri.path, '/919876543210');
+    expect(uri.queryParameters['text'], contains('Ganesh Dosa'));
+    expect(
+      uri.queryParameters['text'],
+      endsWith('https://example.test/feedback/abc'),
+    );
+  });
+
   testWidgets('shows the sign-in screen when signed out', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final session = Session(
