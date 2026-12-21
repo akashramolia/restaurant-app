@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/api.dart';
 import '../core/format.dart';
 import '../core/models.dart';
 import '../main.dart';
@@ -31,6 +32,10 @@ class _BillScreenState extends State<BillScreen> {
     'upi': TextEditingController(),
     'card': TextEditingController(),
   };
+  final _couponCtl = TextEditingController();
+  String? _coupon;
+  String? _couponError;
+  List<Coupon> _coupons = const [];
   Map<String, dynamic>? _preview;
   Object? _previewError;
   bool _busy = false;
@@ -48,6 +53,7 @@ class _BillScreenState extends State<BillScreen> {
     if (_preview == null && _previewError == null) {
       _service = AppScope.of(context).restaurant?.hasServiceCharge ?? false;
       _loadPreview();
+      _loadCoupons();
     }
   }
 
@@ -62,7 +68,60 @@ class _BillScreenState extends State<BillScreen> {
     if (_discountType != 'none')
       'discount_value': num.tryParse(_discount.text) ?? 0,
     'service_charge': _service,
+    if (_coupon != null) 'coupon_code': _coupon,
   };
+
+  Future<void> _loadCoupons() async {
+    try {
+      final res = await AppScope.of(
+        context,
+      ).api.get('/coupons') as Map<String, dynamic>;
+      final list = ((res['data'] as List?) ?? [])
+          .map((e) => Coupon(e as Map<String, dynamic>))
+          .toList();
+      if (mounted) setState(() => _coupons = list);
+    } catch (_) {
+      // Coupons are optional; the code can still be typed in.
+    }
+  }
+
+  Future<void> _applyCoupon(String raw) async {
+    final code = raw.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    if (code.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      final res = await AppScope.of(context).api.post(
+        '/orders/${widget.order.id}/preview-bill',
+        {..._options, 'coupon_code': code},
+      ) as Map<String, dynamic>;
+      setState(() {
+        _coupon = code;
+        _couponCtl.text = code;
+        _couponError = null;
+        _preview = res['data'] as Map<String, dynamic>;
+        _previewError = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if ((e.code ?? '').startsWith('COUPON_')) {
+        setState(() => _couponError = e.message);
+      } else {
+        showError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _removeCoupon() {
+    setState(() {
+      _coupon = null;
+      _couponError = null;
+      _couponCtl.clear();
+    });
+    _loadPreview();
+  }
 
   void _changed() {
     _debounce?.cancel();
@@ -79,6 +138,16 @@ class _BillScreenState extends State<BillScreen> {
         _preview = res['data'] as Map<String, dynamic>;
         _previewError = null;
       });
+    } on ApiException catch (e) {
+      if (_coupon != null && (e.code ?? '').startsWith('COUPON_')) {
+        // The coupon stopped applying (for example it was used up): drop it.
+        setState(() {
+          _coupon = null;
+          _couponError = e.message;
+        });
+        return _loadPreview();
+      }
+      setState(() => _previewError = e);
     } catch (e) {
       setState(() => _previewError = e);
     }
@@ -143,6 +212,77 @@ class _BillScreenState extends State<BillScreen> {
     }
   }
 
+  /// True when a money string from the server is above zero (no float maths).
+  static bool _positive(Object? v) {
+    final s = (v ?? '').toString();
+    return s.isNotEmpty && !s.startsWith('-') && RegExp(r'[1-9]').hasMatch(s);
+  }
+
+  Widget _couponSection() {
+    final applied = _coupon;
+    final p = _preview;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text('Coupon', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        if (applied != null)
+          InputChip(
+            avatar: const Icon(Icons.local_offer, size: 18),
+            label: Text(
+              p != null && _positive(p['coupon_discount'])
+                  ? '$applied · -${money(p['coupon_discount'] as String)}'
+                  : applied,
+            ),
+            onDeleted: _busy ? null : _removeCoupon,
+          )
+        else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _couponCtl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                    hintText: 'Coupon code',
+                    errorText: _couponError,
+                    errorMaxLines: 2,
+                  ),
+                  onSubmitted: _applyCoupon,
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.tonal(
+                onPressed: _busy ? null : () => _applyCoupon(_couponCtl.text),
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+          if (_coupons.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final c in _coupons)
+                    ActionChip(
+                      label: Text(c.code),
+                      tooltip: c.summary,
+                      onPressed: _busy ? null : () => _applyCoupon(c.code),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
   Widget _row(String label, String value, {bool bold = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
@@ -186,12 +326,15 @@ class _BillScreenState extends State<BillScreen> {
                   : Column(
                       children: [
                         _row('Item total', money(p['item_total'] as String)),
-                        if ((num.tryParse(p['discount_amount'] as String) ??
-                                0) >
-                            0)
+                        if (_positive(p['bill_discount']))
                           _row(
                             'Discount',
-                            '-${money(p['discount_amount'] as String)}',
+                            '-${money(p['bill_discount'] as String)}',
+                          ),
+                        if (_positive(p['coupon_discount']))
+                          _row(
+                            'Coupon ${p['coupon_code'] ?? ''}',
+                            '-${money(p['coupon_discount'] as String)}',
                           ),
                         if ((num.tryParse(p['service_charge'] as String) ?? 0) >
                             0)
@@ -254,6 +397,7 @@ class _BillScreenState extends State<BillScreen> {
                 ),
             ],
           ),
+          _couponSection(),
           if (r?.hasServiceCharge ?? false)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

@@ -147,6 +147,120 @@ class _OrderScreenState extends State<OrderScreen> {
     });
   }
 
+  Future<void> _merge() async {
+    final api = AppScope.of(context).api;
+    List<Order> others = const [];
+    await _run(() async {
+      final res = await api.get('/orders') as Map<String, dynamic>;
+      others = ((res['data'] as List?) ?? [])
+          .map((e) => Order(e as Map<String, dynamic>))
+          .where((x) => x.id != _order!.id && x.isOpen)
+          .toList();
+    });
+    if (!mounted) return;
+    if (others.isEmpty) {
+      showError(context, 'There are no other open orders to merge.');
+      return;
+    }
+    final picked = <int>{};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setLocal) => AlertDialog(
+          title: Text('Merge into ${_order!.label}'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Items and KOTs from the orders you pick move here, and '
+                    'their tables become free. You then make one bill.',
+                  ),
+                ),
+                for (final x in others)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: picked.contains(x.id),
+                    title: Text(x.label),
+                    subtitle: Text(money(x.itemTotal)),
+                    onChanged: (v) => setLocal(() {
+                      if (v == true) {
+                        picked.add(x.id);
+                      } else {
+                        picked.remove(x.id);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: picked.isEmpty ? null : () => Navigator.pop(d, true),
+              child: const Text('Merge'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() async {
+      final res = await api.post('/orders/${_order!.id}/merge', {
+        'order_ids': picked.toList(),
+      }) as Map<String, dynamic>;
+      setState(() => _order = Order(res['data'] as Map<String, dynamic>));
+      if (mounted) showOk(context, 'Tables merged');
+    });
+  }
+
+  Future<void> _move() async {
+    final api = AppScope.of(context).api;
+    List<TableInfo> free = const [];
+    await _run(() async {
+      final res = await api.get('/tables') as Map<String, dynamic>;
+      free = ((res['data'] as List?) ?? [])
+          .map((e) => TableInfo(e as Map<String, dynamic>))
+          .where((t) => !t.occupied)
+          .toList();
+    });
+    if (!mounted) return;
+    if (free.isEmpty) {
+      showError(context, 'There are no free tables right now.');
+      return;
+    }
+    final table = await showDialog<TableInfo>(
+      context: context,
+      builder: (d) => SimpleDialog(
+        title: const Text('Move to which table?'),
+        children: [
+          for (final t in free)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(d, t),
+              child: Text(
+                t.area.isEmpty ? t.name : '${t.name} · ${t.area}',
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (table == null || !mounted) return;
+    await _run(() async {
+      final res = await api.post('/orders/${_order!.id}/move', {
+        'dining_table_id': table.id,
+      }) as Map<String, dynamic>;
+      setState(() => _order = Order(res['data'] as Map<String, dynamic>));
+      if (mounted) showOk(context, 'Moved to table ${table.name}');
+    });
+  }
+
   Future<void> _bill() async {
     final billed = await Navigator.of(
       context,
@@ -178,6 +292,28 @@ class _OrderScreenState extends State<OrderScreen> {
         actions: [
           if (o != null)
             IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          if (o != null && o.isOpen && user.canTakeOrders)
+            PopupMenuButton<String>(
+              enabled: !_busy,
+              onSelected: (v) => v == 'merge' ? _merge() : _move(),
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'merge',
+                  child: ListTile(
+                    leading: Icon(Icons.call_merge),
+                    title: Text('Merge tables'),
+                  ),
+                ),
+                if (o.isDineIn)
+                  const PopupMenuItem(
+                    value: 'move',
+                    child: ListTile(
+                      leading: Icon(Icons.swap_horiz),
+                      title: Text('Move to another table'),
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
       body: Loader(
@@ -259,7 +395,9 @@ class _OrderScreenState extends State<OrderScreen> {
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
-                          'This order is ${o.status}.',
+                          o.mergedIntoOrderId != null
+                              ? 'This order was merged into another table.'
+                              : 'This order is ${o.status}.',
                           style: const TextStyle(color: Colors.black54),
                         ),
                       ),

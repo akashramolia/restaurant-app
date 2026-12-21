@@ -116,4 +116,31 @@ void main() {
     expect(find.text('Aristo Restaurant'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
   });
+
+  test('coupon, merged order and invoice coupon fields', () {
+    final c = Coupon({
+      'id': 3,
+      'code': 'DOSA10',
+      'summary': '10% off',
+      'description': null,
+    });
+    expect(c.code, 'DOSA10');
+    expect(c.summary, '10% off');
+    expect(c.description, '');
+
+    final merged = Order({
+      'id': 2,
+      'number': 8,
+      'type': 'dine_in',
+      'status': 'merged',
+      'merged_into_order_id': 1,
+      'items': [],
+    });
+    expect(merged.isOpen, isFalse);
+    expect(merged.isDineIn, isTrue);
+    expect(merged.mergedIntoOrderId, 1);
+
+    final inv = Invoice({'id': 1, 'coupon_code': 'DOSA10', 'payments': []});
+    expect(inv.couponCode, 'DOSA10');
+  });
 }
