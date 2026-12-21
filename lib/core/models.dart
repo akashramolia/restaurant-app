@@ -88,6 +88,8 @@ class Order {
   String get type => _s(json['type']);
   String get status => _s(json['status']);
   bool get isOpen => status == 'open';
+  bool get isDineIn => type == 'dine_in';
+  int? get mergedIntoOrderId => json['merged_into_order_id'] as int?;
   String? get tableName => (json['table'] as Map?)?['name']?.toString();
   String get itemTotal => _s(json['item_total']);
   int get itemCount => (json['item_count'] as num?)?.toInt() ?? 0;
@@ -143,6 +145,17 @@ class Invoice {
   String get paidBy =>
       payments.map((p) => _s(p['mode']).toUpperCase()).toSet().join(' + ');
   Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
+  String get couponCode => _s(json['coupon_code']);
+}
+
+/// A coupon code the cashier can apply on a bill (GET /coupons).
+class Coupon {
+  Coupon(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get code => _s(json['code']);
+  String get summary => _s(json['summary']);
+  String get description => _s(json['description']);
 }
 
 /// An order a customer placed from a table QR code or the kiosk, waiting for staff.
