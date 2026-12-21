@@ -40,6 +40,11 @@ class _BillScreenState extends State<BillScreen> {
   Object? _previewError;
   bool _busy = false;
   Timer? _debounce;
+  Timer? _lookupDebounce;
+  Customer? _cust;
+  bool _custNew = false;
+  bool _usePoints = false;
+  final _pointsAmount = TextEditingController();
 
   @override
   void initState() {
@@ -60,6 +65,7 @@ class _BillScreenState extends State<BillScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _lookupDebounce?.cancel();
     super.dispose();
   }
 
@@ -153,19 +159,103 @@ class _BillScreenState extends State<BillScreen> {
     }
   }
 
-  Future<void> _generate() async {
-    final payments = _split
-        ? [
-            for (final e in _splitAmounts.entries)
-              if ((num.tryParse(e.value.text) ?? 0) > 0)
-                {'mode': e.key, 'amount': num.parse(e.value.text)},
-          ]
-        : [
-            {'mode': _mode},
-          ];
-    if (payments.isEmpty) {
-      showError(context, 'Enter the split amounts.');
+  /// 10 digits of an Indian mobile number, or null.
+  static String? _mobile(String v) {
+    var d = v.replaceAll(RegExp(r'\D'), '');
+    if (d.length == 12 && d.startsWith('91')) d = d.substring(2);
+    if (d.length == 11 && d.startsWith('0')) d = d.substring(1);
+    return RegExp(r'^[6-9]\d{9}$').hasMatch(d) ? d : null;
+  }
+
+  void _phoneChanged(String v) {
+    _lookupDebounce?.cancel();
+    final phone = _mobile(v);
+    if (phone == null) {
+      if (_cust != null || _custNew) {
+        setState(() {
+          _cust = null;
+          _custNew = false;
+          _usePoints = false;
+        });
+      }
       return;
+    }
+    _lookupDebounce = Timer(
+      const Duration(milliseconds: 400),
+      () => _lookup(phone),
+    );
+  }
+
+  Future<void> _lookup(String phone) async {
+    try {
+      final res = await AppScope.of(
+        context,
+      ).api.get('/customers/lookup', {'phone': phone}) as Map<String, dynamic>;
+      final c = Customer(res['data'] as Map<String, dynamic>);
+      if (!mounted || _mobile(_phone.text) != phone) return;
+      setState(() {
+        _cust = c;
+        _custNew = false;
+        _usePoints = false;
+        if (_customer.text.trim().isEmpty && c.name.isNotEmpty) {
+          _customer.text = c.name;
+        }
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cust = null;
+        _custNew = e.status == 404;
+        _usePoints = false;
+      });
+    } catch (_) {}
+  }
+
+  void _togglePoints(bool on) {
+    final c = _cust;
+    final grand = toPaise((_preview?['grand_total'] as String?) ?? '') ?? 0;
+    final max = toPaise(c?.redeemableValue ?? '') ?? 0;
+    setState(() {
+      _usePoints = on;
+      if (on) _pointsAmount.text = fromPaise(max < grand ? max : grand);
+    });
+  }
+
+  Future<void> _generate() async {
+    final grand = toPaise((_preview?['grand_total'] as String?) ?? '') ?? 0;
+    final pointsPaise = _usePoints
+        ? (toPaise(_pointsAmount.text.trim()) ?? -1)
+        : 0;
+    if (pointsPaise < 0 || pointsPaise > grand) {
+      showError(context, 'Enter a points amount up to the bill total.');
+      return;
+    }
+    if (pointsPaise > (toPaise(_cust?.redeemableValue ?? '') ?? 0)) {
+      showError(context, 'The customer does not have enough points.');
+      return;
+    }
+    final rest = grand - pointsPaise;
+    final payments = <Map<String, dynamic>>[];
+    if (pointsPaise > 0) {
+      payments.add({'mode': 'loyalty', 'amount': fromPaise(pointsPaise)});
+    }
+    if (_split) {
+      var any = false;
+      for (final e in _splitAmounts.entries) {
+        if ((num.tryParse(e.value.text) ?? 0) > 0) {
+          payments.add({'mode': e.key, 'amount': e.value.text.trim()});
+          any = true;
+        }
+      }
+      if (!any && rest > 0) {
+        showError(context, 'Enter the split amounts.');
+        return;
+      }
+    } else if (rest > 0) {
+      payments.add({
+        'mode': _mode,
+        if (pointsPaise > 0) 'amount': fromPaise(rest),
+      });
     }
     setState(() => _busy = true);
     try {
@@ -188,8 +278,39 @@ class _BillScreenState extends State<BillScreen> {
         builder: (d) => AlertDialog(
           icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
           title: Text('Bill ${inv.number}'),
-          content: Text('${money(inv.grandTotal)} paid by ${inv.paidBy}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${money(inv.grandTotal)} paid by ${inv.paidBy}'),
+              if (inv.pointsBalance != null &&
+                  (inv.pointsEarned > 0 || inv.pointsRedeemed > 0)) ...[
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    if (inv.pointsRedeemed > 0)
+                      'Used ${inv.pointsRedeemed} points',
+                    if (inv.pointsEarned > 0)
+                      'Earned ${inv.pointsEarned} points',
+                    'Balance ${inv.pointsBalance}',
+                  ].join(' · '),
+                ),
+              ],
+            ],
+          ),
           actions: [
+            if (inv.feedbackUrl.isNotEmpty &&
+                _mobile(inv.customerPhone) != null)
+              TextButton(
+                onPressed: () => launchUrl(
+                  feedbackWhatsAppUri(
+                    _mobile(inv.customerPhone)!,
+                    AppScope.of(context).restaurant?.name ?? '',
+                    inv.feedbackUrl,
+                  ),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text('Feedback link on WhatsApp'),
+              ),
             TextButton(
               onPressed: () => launchUrl(
                 Uri.parse(inv.printUrl),
@@ -282,6 +403,46 @@ class _BillScreenState extends State<BillScreen> {
       ],
     );
   }
+
+  Widget _customerCard(Customer c) => Card(
+    margin: const EdgeInsets.only(top: 8),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${c.displayName} · ${c.points} points · ${c.visits} visits',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          if (c.canRedeem)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(
+                'Pay with points (up to ${money(c.redeemableValue)})',
+              ),
+              value: _usePoints,
+              onChanged: _preview == null ? null : _togglePoints,
+            )
+          else
+            const Text('Not enough points to use yet.'),
+          if (_usePoints)
+            TextField(
+              controller: _pointsAmount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Amount paid with points (₹)',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _row(String label, String value, {bool bold = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
@@ -429,10 +590,17 @@ class _BillScreenState extends State<BillScreen> {
                     labelText: 'Mobile',
                     isDense: true,
                   ),
+                  onChanged: _phoneChanged,
                 ),
               ),
             ],
           ),
+          if (_custNew)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('New customer. Points start with this bill.'),
+            ),
+          if (_cust != null) _customerCard(_cust!),
           const SizedBox(height: 16),
           Row(
             children: [
