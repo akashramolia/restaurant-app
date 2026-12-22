@@ -19,6 +19,7 @@ class AppUser {
 class Restaurant {
   Restaurant(this.json);
   final Map<String, dynamic> json;
+  int get id => json['id'] as int;
   String get name => _s(json['name']);
   String get serviceChargePercent => _s(json['service_charge_percent']);
   bool get hasServiceCharge => (double.tryParse(serviceChargePercent) ?? 0) > 0;
@@ -209,4 +210,15 @@ class SelfOrder {
     final who = customerName.isEmpty ? '' : ' · $customerName';
     return '$code · Kiosk$who';
   }
+}
+
+/// An outlet of a chain the login can work in.
+class Outlet {
+  Outlet(this.json);
+  final Map<String, dynamic> json;
+  int get id => json['id'] as int;
+  String get name => _s(json['name']);
+  String get city => _s(json['city']);
+  bool get isHome => json['is_home'] == true;
+  bool get isCurrent => json['is_current'] == true;
 }

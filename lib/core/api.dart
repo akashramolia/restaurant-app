@@ -26,13 +26,20 @@ class Api {
   final String base;
   String? token;
 
+  /// Chain outlet to work in (sent as X-Outlet-Id). Null = the login's own.
+  int? outletId;
+
   /// Called when the server says the token is no longer valid.
   void Function()? onUnauthorized;
+
+  /// Called when the server refuses the chosen chain outlet.
+  void Function()? onOutletRejected;
 
   Map<String, String> get _headers => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
     if (token != null) 'Authorization': 'Bearer $token',
+    if (outletId != null) 'X-Outlet-Id': '$outletId',
   };
 
   Future<dynamic> get(String path, [Map<String, String>? query]) =>
@@ -75,6 +82,11 @@ class Api {
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     if (res.statusCode == 401) onUnauthorized?.call();
     final map = data is Map<String, dynamic> ? data : const <String, dynamic>{};
+    if (res.statusCode == 403 &&
+        map['code'] == 'OUTLET_NOT_ALLOWED' &&
+        outletId != null) {
+      onOutletRejected?.call();
+    }
     var message =
         (map['message'] as String?) ??
         'Something went wrong (${res.statusCode}).';

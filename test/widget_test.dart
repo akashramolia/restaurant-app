@@ -194,4 +194,36 @@ void main() {
     final inv = Invoice({'id': 1, 'coupon_code': 'DOSA10', 'payments': []});
     expect(inv.couponCode, 'DOSA10');
   });
+
+  test('chain owner switches outlet with the X-Outlet-Id header', () async {
+    SharedPreferences.setMockInitialValues({});
+    final seen = <String?>[];
+    final api = Api(
+      client: MockClient((req) async {
+        seen.add(req.headers['X-Outlet-Id']);
+        if (req.url.path.endsWith('/outlets')) {
+          return http.Response(
+            '{"data":[{"id":1,"name":"Rajkot","is_home":true},'
+            '{"id":2,"name":"Surat","city":"Surat"}]}',
+            200,
+          );
+        }
+        return http.Response('{"restaurant":{"id":2,"name":"Surat"}}', 200);
+      }),
+      base: 'https://example.test/api/v1',
+    );
+    final session = Session(api);
+    final outlets = await session.loadOutlets();
+    expect(session.canSwitchOutlet, isTrue);
+    expect(outlets.first.isHome, isTrue);
+    expect(outlets.last.city, 'Surat');
+
+    await session.switchOutlet(outlets.last);
+    expect(api.outletId, 2);
+    expect(session.restaurant?.name, 'Surat');
+    expect(seen.last, '2');
+
+    await session.switchOutlet(outlets.first);
+    expect(api.outletId, isNull);
+  });
 }

@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../main.dart';
 import 'customers_screen.dart';
 import 'inventory_screen.dart';
+import 'outlets_screen.dart';
 import 'widgets.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -30,6 +31,36 @@ class MoreScreen extends StatelessWidget {
             isThreeLine: true,
           ),
           const Divider(),
+          if (u.canManage)
+            FutureBuilder<List<Outlet>>(
+              future: s.loadOutlets(),
+              builder: (context, _) {
+                if (!s.canSwitchOutlet) return const SizedBox.shrink();
+                return Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.storefront),
+                      title: const Text('Switch outlet'),
+                      subtitle: Text('Working in ${s.restaurant?.name ?? ''}'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => OutletsScreen(onSwitched: onLogout),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.bar_chart),
+                      title: const Text('Sales of all outlets'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ChainReportScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           if (u.canBill)
             ListTile(
               leading: const Icon(Icons.receipt),
