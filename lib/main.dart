@@ -47,6 +47,10 @@ class _RestaurantAppState extends State<RestaurantApp> {
       await widget.session.logout(callServer: false);
       if (mounted) setState(() {});
     };
+    widget.session.api.onOutletRejected = () async {
+      await widget.session.resetOutlet();
+      if (mounted) setState(() {});
+    };
   }
 
   void _changed() => setState(() {});
@@ -68,7 +72,10 @@ class _RestaurantAppState extends State<RestaurantApp> {
           useMaterial3: true,
         ),
         home: session.signedIn
-            ? HomeShell(key: ValueKey(session.user?.id), onLogout: _changed)
+            ? HomeShell(
+                key: ValueKey('${session.user?.id}-${session.api.outletId}'),
+                onLogout: _changed,
+              )
             : LoginScreen(onLoggedIn: _changed),
       ),
     );
