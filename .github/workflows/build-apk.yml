@@ -1,13 +1,12 @@
 name: Build Android app
 
-# Same setup as the Aristo Billing app. Builds on every push to main (each merged PR), on v* tags,
-# on pull requests and on demand. The APK is attached to the run, and every push to main also
-# updates the "latest" GitHub release so there is always one fixed download link.
+# Builds only when Akash asks (29 Dec 2026): on demand (Actions tab > Run workflow) and for v* tags.
+# Not on pull requests or merges: Actions minutes are limited once the repository is private, and CI
+# tests those. The APK is attached to the run, and a run on main also updates the "latest" GitHub
+# release so there is always one fixed download link.
 on:
   push:
-    branches: [main]
     tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 permissions:
