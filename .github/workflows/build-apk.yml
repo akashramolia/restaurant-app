@@ -67,11 +67,11 @@ jobs:
           } > android/key.properties
 
       # Every build gets a higher versionCode (the GitHub run number). Version name comes from pubspec.yaml.
-      # Only the two phone CPU types uploaded below (the x86_64 APK was built and thrown away);
-      # on pull requests only arm64.
+      # Pull requests: arm64 only. main and tags: all three, because the App Bundle after it needs
+      # all of them and reuses this work.
       - name: Build release APKs (one per phone CPU type)
         env:
-          TARGETS: ${{ github.event_name == 'pull_request' && 'android-arm64' || 'android-arm,android-arm64' }}
+          TARGETS: ${{ github.event_name == 'pull_request' && 'android-arm64' || 'android-arm,android-arm64,android-x64' }}
         run: flutter build apk --release --split-per-abi --target-platform "$TARGETS" --build-number=${{ github.run_number }}
 
       - name: Build release App Bundle (for Play Store)
