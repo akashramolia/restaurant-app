@@ -3,6 +3,8 @@ name: Build Android app
 # Same setup as the Aristo Billing app. Builds on every push to main (each merged PR), on v* tags,
 # on pull requests and on demand. The APK is attached to the run, and every push to main also
 # updates the "latest" GitHub release so there is always one fixed download link.
+# On pull requests it builds only the arm64 APK (the one phones install) and leaves analyze and tests
+# to CI, so a pull request costs fewer Actions minutes once the repository is private.
 on:
   push:
     branches: [main]
@@ -27,6 +29,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Gradle's downloads and build cache are kept between runs.
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -36,7 +40,9 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze
+        if: github.event_name != 'pull_request'
       - run: flutter test
+        if: github.event_name != 'pull_request'
 
       # Release signing with the upload key, when these secrets exist:
       # ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
@@ -61,17 +67,24 @@ jobs:
           } > android/key.properties
 
       # Every build gets a higher versionCode (the GitHub run number). Version name comes from pubspec.yaml.
+      # Only the two phone CPU types uploaded below (the x86_64 APK was built and thrown away);
+      # on pull requests only arm64.
       - name: Build release APKs (one per phone CPU type)
-        run: flutter build apk --release --split-per-abi --build-number=${{ github.run_number }}
+        env:
+          TARGETS: ${{ github.event_name == 'pull_request' && 'android-arm64' || 'android-arm,android-arm64' }}
+        run: flutter build apk --release --split-per-abi --target-platform "$TARGETS" --build-number=${{ github.run_number }}
 
       - name: Build release App Bundle (for Play Store)
+        if: github.event_name != 'pull_request'
         run: flutter build appbundle --release --build-number=${{ github.run_number }}
 
       - name: Rename APKs
         run: |
           cd build/app/outputs/flutter-apk
           cp app-arm64-v8a-release.apk "$GITHUB_WORKSPACE/aristo-restaurant.apk"
-          cp app-armeabi-v7a-release.apk "$GITHUB_WORKSPACE/aristo-restaurant-older-32bit-phones.apk"
+          if [ -f app-armeabi-v7a-release.apk ]; then
+            cp app-armeabi-v7a-release.apk "$GITHUB_WORKSPACE/aristo-restaurant-older-32bit-phones.apk"
+          fi
           ls -la "$GITHUB_WORKSPACE"/*.apk
 
       # Install this one on your phone (works on nearly all phones from the last ~8 years).
@@ -81,11 +94,13 @@ jobs:
           path: aristo-restaurant.apk
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: aristo-restaurant-apk-older-32bit-phones
           path: aristo-restaurant-older-32bit-phones.apk
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: play-store-bundle
           path: build/app/outputs/bundle/release/app-release.aab

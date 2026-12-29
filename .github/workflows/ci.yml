@@ -1,9 +1,13 @@
 name: CI
 
+# Pull requests only: on main, "Build Android app" runs the same analyze and tests before it builds.
 on:
   pull_request:
-  push:
-    branches: [main]
+
+# A newer push to the same pull request stops the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
