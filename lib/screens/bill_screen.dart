@@ -281,6 +281,16 @@ class _BillScreenState extends State<BillScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (inv.tokenNumber != null) ...[
+                Text(
+                  'Token ${inv.tokenNumber}',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               Text('${money(inv.grandTotal)} paid by ${inv.paidBy}'),
               if (inv.pointsBalance != null &&
                   (inv.pointsEarned > 0 || inv.pointsRedeemed > 0)) ...[

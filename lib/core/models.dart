@@ -23,6 +23,7 @@ class Restaurant {
   String get name => _s(json['name']);
   String get serviceChargePercent => _s(json['service_charge_percent']);
   bool get hasServiceCharge => (double.tryParse(serviceChargePercent) ?? 0) > 0;
+  bool get tokenEnabled => json['token_enabled'] == true;
 }
 
 class MenuItem {
@@ -97,12 +98,15 @@ class Order {
   int get unsentCount => (json['unsent_count'] as num?)?.toInt() ?? 0;
   String get customerName => _s(json['customer_name']);
   int? get invoiceId => json['invoice_id'] as int?;
+  int? get tokenNumber => (json['token_number'] as num?)?.toInt();
+  String get tokenStatus => _s(json['token_status']);
 
   String get label {
     final where = type == 'dine_in' && tableName != null
         ? 'Table $tableName'
         : typeLabel(type);
-    return '#$number · $where';
+    final token = tokenNumber != null ? ' · Token $tokenNumber' : '';
+    return '#$number · $where$token';
   }
 }
 
@@ -124,9 +128,11 @@ class Kot {
   int get number => (json['number'] as num).toInt();
   String get status => _s(json['status']);
   Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
+  int? get tokenNumber => (order['token_number'] as num?)?.toInt();
   String get where {
     final t = order['table'];
-    return t != null ? 'Table $t' : typeLabel(_s(order['type']));
+    final place = t != null ? 'Table $t' : typeLabel(_s(order['type']));
+    return tokenNumber != null ? '$place · Token $tokenNumber' : place;
   }
 
   DateTime? get createdAt => DateTime.tryParse(_s(json['created_at']));
@@ -146,6 +152,7 @@ class Invoice {
   String get paidBy =>
       payments.map((p) => _s(p['mode']).toUpperCase()).toSet().join(' + ');
   Map<String, dynamic> get order => json['order'] as Map<String, dynamic>;
+  int? get tokenNumber => (order['token_number'] as num?)?.toInt();
   String get couponCode => _s(json['coupon_code']);
   String get customerPhone => _s(json['customer_phone']);
   String get feedbackUrl => _s(json['feedback_url']);
@@ -221,4 +228,17 @@ class Outlet {
   String get city => _s(json['city']);
   bool get isHome => json['is_home'] == true;
   bool get isCurrent => json['is_current'] == true;
+}
+
+/// A token on the counter queue (GET /tokens): preparing, ready or collected.
+class TokenEntry {
+  TokenEntry(this.json);
+  final Map<String, dynamic> json;
+  int get orderId => json['order_id'] as int;
+  int get orderNumber => (json['order_number'] as num).toInt();
+  int get tokenNumber => (json['token_number'] as num).toInt();
+  String get status => _s(json['status']);
+  String get customerName => _s(json['customer_name']);
+  DateTime? get createdAt => DateTime.tryParse(_s(json['created_at']));
+  DateTime? get readyAt => DateTime.tryParse(_s(json['ready_at']));
 }

@@ -30,6 +30,45 @@ void main() {
     expect(AppUser({'id': 1, 'role': 'kitchen'}).canTakeOrders, isFalse);
   });
 
+  test('token numbers on orders, KOTs, bills and the queue', () {
+    final o = Order({
+      'id': 3,
+      'number': 9,
+      'type': 'takeaway',
+      'status': 'open',
+      'token_number': 4,
+      'token_status': 'preparing',
+      'items': [],
+    });
+    expect(o.label, '#9 · Takeaway · Token 4');
+    expect(o.tokenStatus, 'preparing');
+    final k = Kot({
+      'id': 1,
+      'number': 2,
+      'status': 'pending',
+      'order': {'id': 3, 'number': 9, 'type': 'takeaway', 'token_number': 4},
+      'items': [],
+    });
+    expect(k.where, 'Takeaway · Token 4');
+    expect(
+      Invoice({
+        'id': 1,
+        'order': {'id': 3, 'token_number': 4},
+      }).tokenNumber,
+      4,
+    );
+    final t = TokenEntry({
+      'order_id': 3,
+      'order_number': 9,
+      'token_number': 4,
+      'status': 'ready',
+      'customer_name': 'Ravi',
+    });
+    expect(t.tokenNumber, 4);
+    expect(t.status, 'ready');
+    expect(Restaurant({'id': 1, 'token_enabled': true}).tokenEnabled, isTrue);
+  });
+
   test('QR and kiosk order labels', () {
     final t = SelfOrder({
       'id': 1,
