@@ -7,6 +7,7 @@ import '../main.dart';
 import 'customers_screen.dart';
 import 'inventory_screen.dart';
 import 'outlets_screen.dart';
+import 'tokens_screen.dart';
 import 'widgets.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -60,6 +61,19 @@ class MoreScreen extends StatelessWidget {
                   ],
                 );
               },
+            ),
+          if (u.canTakeOrders || u.canUseKitchen)
+            ListTile(
+              leading: const Icon(Icons.confirmation_number_outlined),
+              title: const Text('Token queue'),
+              subtitle: Text(
+                s.restaurant?.tokenEnabled == true
+                    ? 'Mark tokens ready and collected'
+                    : 'Token numbers are off (turn on in web settings)',
+              ),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const TokensScreen())),
             ),
           if (u.canBill)
             ListTile(
