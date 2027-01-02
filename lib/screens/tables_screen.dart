@@ -44,6 +44,11 @@ class _TablesScreenState extends State<TablesScreen> {
 
   /// How many QR / kiosk orders wait for staff. Errors are ignored here.
   Future<void> _loadWaiting() async {
+    final r = AppScope.of(context).restaurant;
+    if (r != null && !r.has('qr_ordering') && !r.has('kiosk')) {
+      if (_waiting != 0) setState(() => _waiting = 0);
+      return;
+    }
     try {
       final api = AppScope.of(context).api;
       final res = await api.get('/self-orders') as Map<String, dynamic>;

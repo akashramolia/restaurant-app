@@ -265,4 +265,53 @@ void main() {
     await session.switchOutlet(outlets.first);
     expect(api.outletId, isNull);
   });
+
+  test('feature switches from the admin hide menus', () {
+    final old = Restaurant({'id': 1, 'name': 'Ganesh dosa'});
+    expect(old.has('inventory'), isTrue);
+
+    final r = Restaurant({
+      'id': 1,
+      'name': 'Ganesh dosa',
+      'features': {'inventory': false, 'kitchen': true},
+    });
+    expect(r.has('inventory'), isFalse);
+    expect(r.has('kitchen'), isTrue);
+    expect(r.has('chain'), isTrue);
+  });
+
+  test('a switched-off feature refreshes the restaurant', () async {
+    SharedPreferences.setMockInitialValues({});
+    var featureOff = 0;
+    final api = Api(
+      client: MockClient((req) async {
+        if (req.url.path.endsWith('/auth/me')) {
+          return http.Response(
+            '{"restaurant":{"id":1,"name":"Ganesh dosa",'
+            '"features":{"inventory":false}}}',
+            200,
+          );
+        }
+        return http.Response(
+          '{"message":"This feature is switched off for your restaurant.",'
+          '"code":"FEATURE_OFF","feature":"inventory"}',
+          403,
+        );
+      }),
+      base: 'https://example.test/api/v1',
+    )..onFeatureOff = () => featureOff++;
+    await expectLater(
+      api.get('/inventory/items'),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'FEATURE_OFF')),
+    );
+    expect(featureOff, 1);
+
+    final session = Session(api)
+      ..user = AppUser({'id': 1, 'name': 'Mansi', 'role': 'owner'})
+      ..restaurant = Restaurant({'id': 1, 'name': 'Ganesh dosa'});
+    api.token = 't';
+    expect(session.restaurant!.has('inventory'), isTrue);
+    await session.refreshRestaurant();
+    expect(session.restaurant!.has('inventory'), isFalse);
+  });
 }

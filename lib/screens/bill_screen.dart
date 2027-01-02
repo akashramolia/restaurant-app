@@ -77,7 +77,11 @@ class _BillScreenState extends State<BillScreen> {
     if (_coupon != null) 'coupon_code': _coupon,
   };
 
+  bool _has(String feature) =>
+      AppScope.of(context).restaurant?.has(feature) ?? true;
+
   Future<void> _loadCoupons() async {
+    if (!_has('coupons')) return;
     try {
       final res = await AppScope.of(
         context,
@@ -169,7 +173,7 @@ class _BillScreenState extends State<BillScreen> {
 
   void _phoneChanged(String v) {
     _lookupDebounce?.cancel();
-    final phone = _mobile(v);
+    final phone = _has('customers') ? _mobile(v) : null;
     if (phone == null) {
       if (_cust != null || _custNew) {
         setState(() {
@@ -568,7 +572,7 @@ class _BillScreenState extends State<BillScreen> {
                 ),
             ],
           ),
-          _couponSection(),
+          if (_has('coupons')) _couponSection(),
           if (r?.hasServiceCharge ?? false)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

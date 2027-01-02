@@ -98,6 +98,25 @@ class Session {
     }
   }
 
+  /// Reloads the restaurant (name, settings and the admin's feature
+  /// switches) so a feature switched off on the web hides here too.
+  Future<void> refreshRestaurant() async {
+    if (!signedIn) return;
+    final res = await api.get('/auth/me') as Map<String, dynamic>;
+    final fresh = Restaurant(res['restaurant'] as Map<String, dynamic>);
+    restaurant = fresh;
+    final prefs = await SharedPreferences.getInstance();
+    if (api.outletId != null) {
+      await prefs.setString('$_outletKey.restaurant', jsonEncode(fresh.json));
+      return;
+    }
+    final raw = prefs.getString(_key);
+    if (raw == null) return;
+    final m = jsonDecode(raw) as Map<String, dynamic>;
+    m['restaurant'] = fresh.json;
+    await prefs.setString(_key, jsonEncode(m));
+  }
+
   Future<void> login(String email, String password) async {
     final res = await api.post('/auth/login', {
       'email': email.trim(),
