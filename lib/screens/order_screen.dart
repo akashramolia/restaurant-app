@@ -292,7 +292,10 @@ class _OrderScreenState extends State<OrderScreen> {
         actions: [
           if (o != null)
             IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
-          if (o != null && o.isOpen && user.canTakeOrders)
+          if (o != null &&
+              o.isOpen &&
+              user.canTakeOrders &&
+              (AppScope.of(context).restaurant?.has('table_merge') ?? true))
             PopupMenuButton<String>(
               enabled: !_busy,
               onSelected: (v) => v == 'merge' ? _merge() : _move(),

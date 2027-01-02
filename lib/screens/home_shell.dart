@@ -22,15 +22,18 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final user = AppScope.of(context).user!;
+    final s = AppScope.of(context);
+    final user = s.user!;
+    final r = s.restaurant;
     final tabs = <(String, IconData, Widget)>[
       if (user.canTakeOrders)
         ('Tables', Icons.table_restaurant, const TablesScreen()),
       if (user.canTakeOrders)
         ('Orders', Icons.receipt_long, const OrdersScreen()),
-      if (user.canUseKitchen)
+      if (user.canUseKitchen && (r?.has('kitchen') ?? true))
         ('Kitchen', Icons.soup_kitchen, const KitchenScreen()),
-      if (user.canBill) ('Reports', Icons.bar_chart, const ReportsScreen()),
+      if (user.canBill && (r?.has('reports') ?? true))
+        ('Reports', Icons.bar_chart, const ReportsScreen()),
       ('More', Icons.more_horiz, MoreScreen(onLogout: widget.onLogout)),
     ];
     final i = _index.clamp(0, tabs.length - 1);

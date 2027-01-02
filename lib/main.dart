@@ -51,6 +51,18 @@ class _RestaurantAppState extends State<RestaurantApp> {
       await widget.session.resetOutlet();
       if (mounted) setState(() {});
     };
+    widget.session.api.onFeatureOff = _refreshRestaurant;
+    // The admin may have switched features on or off since the last sign-in.
+    _refreshRestaurant();
+  }
+
+  Future<void> _refreshRestaurant() async {
+    try {
+      await widget.session.refreshRestaurant();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Offline or signed out: keep what the app has.
+    }
   }
 
   void _changed() => setState(() {});

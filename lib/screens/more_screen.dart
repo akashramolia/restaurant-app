@@ -19,6 +19,7 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final u = s.user!;
+    bool has(String f) => s.restaurant?.has(f) ?? true;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
@@ -32,7 +33,7 @@ class MoreScreen extends StatelessWidget {
             isThreeLine: true,
           ),
           const Divider(),
-          if (u.canManage)
+          if (u.canManage && has('chain'))
             FutureBuilder<List<Outlet>>(
               future: s.loadOutlets(),
               builder: (context, _) {
@@ -62,7 +63,7 @@ class MoreScreen extends StatelessWidget {
                 );
               },
             ),
-          if (u.canTakeOrders || u.canUseKitchen)
+          if ((u.canTakeOrders || u.canUseKitchen) && has('token_queue'))
             ListTile(
               leading: const Icon(Icons.confirmation_number_outlined),
               title: const Text('Token queue'),
@@ -82,7 +83,7 @@ class MoreScreen extends StatelessWidget {
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const BillsScreen())),
             ),
-          if (u.canManage)
+          if (u.canManage && has('inventory'))
             ListTile(
               leading: const Icon(Icons.warehouse_outlined),
               title: const Text('Inventory'),
@@ -93,7 +94,7 @@ class MoreScreen extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const InventoryScreen()),
               ),
             ),
-          if (u.canBill)
+          if (u.canBill && has('customers'))
             ListTile(
               leading: const Icon(Icons.people_outline),
               title: const Text('Customers & loyalty points'),

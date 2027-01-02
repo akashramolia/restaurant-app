@@ -35,6 +35,9 @@ class Api {
   /// Called when the server refuses the chosen chain outlet.
   void Function()? onOutletRejected;
 
+  /// Called when the admin has switched off the feature a call belongs to.
+  void Function()? onFeatureOff;
+
   Map<String, String> get _headers => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
@@ -86,6 +89,9 @@ class Api {
         map['code'] == 'OUTLET_NOT_ALLOWED' &&
         outletId != null) {
       onOutletRejected?.call();
+    }
+    if (res.statusCode == 403 && map['code'] == 'FEATURE_OFF') {
+      onFeatureOff?.call();
     }
     var message =
         (map['message'] as String?) ??

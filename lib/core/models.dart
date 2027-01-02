@@ -24,6 +24,13 @@ class Restaurant {
   String get serviceChargePercent => _s(json['service_charge_percent']);
   bool get hasServiceCharge => (double.tryParse(serviceChargePercent) ?? 0) > 0;
   bool get tokenEnabled => json['token_enabled'] == true;
+
+  /// Features the Aristo admin switched on for this restaurant. A feature
+  /// the server does not list yet (older server) counts as on.
+  bool has(String feature) {
+    final f = json['features'];
+    return f is! Map || f[feature] != false;
+  }
 }
 
 class MenuItem {
